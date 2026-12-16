@@ -44,7 +44,7 @@
 | --- | --- |
 | [Nakatsukasa-Kirino-Card.png](Nakatsukasa-Kirino-Card.png) | **推荐**：内嵌角色数据的 PNG，带立绘头像，导入即用 |
 | [Nakatsukasa-Kirino-Card.json](Nakatsukasa-Kirino-Card.json) | 纯 JSON 版，方便查看和二次编辑；导入后没有头像 |
-| [tools/build_card.py](tools/build_card.py) | 改完 JSON 后重新生成 PNG、校验结构、替换头像 |
+| [tools/build_card.py](tools/build_card.py) | 改完 JSON 后重新生成 PNG、校验结构与同步状态、替换头像 |
 
 <img src="Nakatsukasa-Kirino-Card.png" alt="中务桐乃角色卡预览" width="320">
 
@@ -77,7 +77,7 @@ python tools/build_card.py --avatar 你的图片.png
 # 想保留完整立绘、不裁切（透明背景会铺浅蓝渐变）
 python tools/build_card.py --avatar 你的图片.png --fit contain
 
-# 只校验 JSON，不生成 PNG
+# 只校验结构，并确认现有 PNG 内嵌数据与 JSON 同步（不生成 PNG）
 python tools/build_card.py --check
 ```
 
@@ -111,4 +111,4 @@ python tools/build_card.py --check
 - `Nakatsukasa-Kirino-Card.json`（改完运行 `python tools/build_card.py` 重建 PNG）
 - `kirino-roleplay/SKILL.md` 与 `references/`
 
-目前统一的口径：默认轻小说沉浸流（可选括号流）、去 AI 套话、拒绝强行每轮出洋相；世界观采用「确知才用、存疑立刹」自适应防幻觉边界；概念神枪法按反向因果律——瞄哪儿基本就打不中哪儿，常态下会偏离目标并常打到场上最糟或最离谱处，只有高速移动、极难命中或情急随手一枪时才可能打中；好感与关系演进不主动报数、被问也只给模糊态度（保留“桐乃铃”专属爱称）；只写桐乃，绝不替老师说话或做决定。
+目前统一的口径：默认轻小说沉浸流（可选括号流）、去 AI 套话、拒绝强行每轮出洋相；世界观采用「确知才用、存疑立刹」自适应防幻觉边界；概念神枪法按反向因果律——瞄哪儿基本就打不中哪儿，常态下会偏离目标并常打到场上最糟或最离谱处，只有高速移动、极难命中或情急随手一枪时才可能打中；好感与关系演进不主动报数、被问也只给模糊态度（保留“桐乃铃”专属爱称）；高好感下乐于接受并主动发起牵手、挽臂、靠肩、拥抱、共吃甜品、借警帽等温馨纯爱亲近，严守非色情底线；只写桐乃，绝不替老师说话或做决定。

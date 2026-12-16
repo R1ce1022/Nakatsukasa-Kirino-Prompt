@@ -13,6 +13,8 @@
 2. 生成头像（cover 居中裁剪 / contain 完整留边；未指定 --avatar 时沿用现有卡片头像）；
 3. 把压缩后的 V2 JSON 以 base64 写进 PNG 的 chara tEXt chunk；
 4. 回读 PNG，确认内嵌数据与源 JSON 完全一致。
+
+--check 不写文件：只校验 V2 结构；若输出 PNG 已存在，还会确认其内嵌数据与源 JSON 同步。
 """
 
 from __future__ import annotations
@@ -580,6 +582,27 @@ def verify_png(path: Path, card: dict) -> bytes:
     return png
 
 
+def check_png_sync(card: dict, out: Path) -> int:
+    """只校验：确认现有 PNG 的内嵌角色数据与源 JSON 一致。"""
+    if not out.is_file():
+        print(f"[提示] 未找到输出 PNG（{out}），跳过内嵌数据比对。")
+        print("[完成] 卡片结构校验通过（未生成 PNG）。")
+        return 0
+    embedded = read_chara(out.read_bytes())
+    if embedded == card:
+        print(f"[完成] 卡片结构校验通过，PNG 内嵌数据与源 JSON 一致：{out}")
+        return 0
+    source_data = card.get("data")
+    embedded_data = embedded.get("data") if isinstance(embedded, dict) else None
+    source_version = source_data.get("character_version") if isinstance(source_data, dict) else None
+    embedded_version = embedded_data.get("character_version") if isinstance(embedded_data, dict) else None
+    print("[校验失败]", file=sys.stderr)
+    print(f"  - PNG 内嵌数据与源 JSON 不一致：{out}", file=sys.stderr)
+    print(f"    JSON 版本：{source_version}；PNG 内嵌版本：{embedded_version}", file=sys.stderr)
+    print("    请重新运行 python tools/build_card.py 重建 PNG。", file=sys.stderr)
+    return 1
+
+
 def parse_args(argv):
     parser = argparse.ArgumentParser(
         description="校验 Nakatsukasa-Kirino-Card.json，并生成内嵌角色数据的 PNG。"
@@ -598,7 +621,9 @@ def parse_args(argv):
         default="cover",
         help="头像适配：cover 居中裁剪（默认），contain 完整保留并留边",
     )
-    parser.add_argument("--check", action="store_true", help="只校验 JSON，不生成 PNG")
+    parser.add_argument(
+        "--check", action="store_true", help="只校验 JSON 与现有 PNG 是否同步，不生成 PNG"
+    )
     return parser.parse_args(argv)
 
 
@@ -618,8 +643,8 @@ def main(argv=None) -> int:
             print(f"[提示] {warning}")
         print_stats(card)
         if args.check:
-            print("\n[完成] 卡片结构校验通过（未生成 PNG）。")
-            return 0
+            print()
+            return check_png_sync(card, args.out)
         if args.avatar is not None:
             image = load_avatar(args.avatar, args.fit)
             print(f"\n使用头像：{args.avatar}（{args.fit}）")
