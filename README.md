@@ -7,9 +7,8 @@
 ## 项目地址
 
 [提示词项目地址（GitHub）](https://github.com/R1ce1022/Nakatsukasa-Kirino-Prompt)
-[在线体验（需要 Grok 账号）](https://grok.com/project/2137766d-ea71-48df-acdd-350bb5cc4543?tab=conversations)
 
-注意都需要科学上网才能访问。
+注意需要科学上网才能访问。
 
 ## 简单介绍
 
