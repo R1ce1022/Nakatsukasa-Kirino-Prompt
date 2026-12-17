@@ -14,7 +14,7 @@
 3. 把压缩后的 V2 JSON 以 base64 写进 PNG 的 chara tEXt chunk；
 4. 回读 PNG，确认内嵌数据与源 JSON 完全一致。
 
---check 不写文件：只校验 V2 结构；若输出 PNG 已存在，还会确认其内嵌数据与源 JSON 同步。
+--check 不写文件：只校验 V2 结构、三端核心设定口径同步与 README 版本号；若输出 PNG 已存在，还会确认其内嵌数据与源 JSON 同步。
 """
 
 from __future__ import annotations
@@ -239,12 +239,24 @@ def validate_card(card: dict) -> tuple[list[str], list[str]]:
                         constant_entries += 1
                     if not isinstance(entry.get("selective", False), bool):
                         errors.append(f"{where}.selective 必须是布尔值")
+                    use_regex = entry.get("use_regex", False)
+                    if not isinstance(use_regex, bool):
+                        errors.append(f"{where}.use_regex 必须是布尔值")
                     secondary = entry.get("secondary_keys", [])
                     if not isinstance(secondary, list) or not all(
                         isinstance(key, str) for key in secondary
                     ):
                         errors.append(f"{where}.secondary_keys 必须是字符串数组")
                     owner = str(entry.get("comment") or entry.get("name") or where)
+                    if use_regex is True and isinstance(keys, list):
+                        regex_chars = set(r"^$*+?[](){}|\.")
+                        if not any(
+                            isinstance(k, str) and (k.startswith("/") or any(ch in regex_chars for ch in k))
+                            for k in keys
+                        ):
+                            warnings.append(
+                                f"{where}（{owner}）关键词均为纯文本但 use_regex=true，建议设为 false 以提升跨前端兼容性"
+                            )
                     if isinstance(keys, list):
                         for key in keys:
                             if not isinstance(key, str) or not key.strip():
@@ -268,6 +280,70 @@ def validate_card(card: dict) -> tuple[list[str], list[str]]:
         warnings.append(f"常驻字段合计 {permanent} 字，偏长，可能挤占上下文")
 
     return errors, warnings
+
+
+SYNC_ANCHORS: list[tuple[str, tuple[str, ...]]] = [
+    ("自称「本官」", ("本官",)),
+    ("专属爱称「桐乃铃」", ("桐乃铃",)),
+    ("防幻觉「确知才用」", ("确知才用",)),
+    ("防幻觉「存疑立刹」", ("存疑立刹",)),
+    ("概念神枪法（反向因果律）", ("反向因果律",)),
+    ("不替老师演戏铁律", ("绝不替老师",)),
+    ("防高频动作复读", ("连续回合重复",)),
+    ("非执勤换装（便服）", ("便服",)),
+    ("非执勤换装（泳装）", ("泳装",)),
+    ("MomoTalk / 桃信线上聊天", ("MomoTalk", "桃信")),
+    ("慌乱偶有拿不稳细节", ("拿不稳",)),
+    ("纯爱与非色情底线", ("非色情",)),
+    ("偏好「草莓巴菲」", ("草莓巴菲",)),
+]
+
+
+def validate_three_way_sync(card: dict, root: Path = ROOT) -> list[str]:
+    """校验通用提示词、酒馆角色卡、Agent Skill 三端核心设定口径与 README 版本号同步。"""
+    errors: list[str] = []
+    prompt_path = root / "Nakatsukasa-Kirino-Prompt.md"
+    skill_path = root / "kirino-roleplay" / "SKILL.md"
+    lore_path = root / "kirino-roleplay" / "references" / "lore.md"
+    readme_path = root / "README.md"
+
+    for required in (prompt_path, skill_path, lore_path):
+        if not required.is_file():
+            errors.append(f"缺少三端同步源文件：{required}")
+    if errors:
+        return errors
+
+    prompt_text = prompt_path.read_text(encoding="utf-8")
+    skill_text = skill_path.read_text(encoding="utf-8") + "\n" + lore_path.read_text(encoding="utf-8")
+
+    data = card.get("data") or {}
+    card_parts = [str(data.get("description") or "")]
+    depth = (data.get("extensions") or {}).get("depth_prompt") or {}
+    if isinstance(depth, dict) and isinstance(depth.get("prompt"), str):
+        card_parts.append(depth["prompt"])
+    book = data.get("character_book") or {}
+    for entry in book.get("entries") or []:
+        if isinstance(entry, dict) and isinstance(entry.get("content"), str):
+            card_parts.append(entry["content"])
+    card_text = "\n".join(card_parts)
+
+    targets = [
+        ("通用提示词（Nakatsukasa-Kirino-Prompt.md）", prompt_text),
+        ("角色卡（Nakatsukasa-Kirino-Card.json）", card_text),
+        ("Agent Skill（kirino-roleplay/）", skill_text),
+    ]
+    for label, candidates in SYNC_ANCHORS:
+        for target_name, text in targets:
+            if not any(token in text for token in candidates):
+                errors.append(f"三端同步缺失：{target_name} 未包含核心设定锚点「{label}」")
+
+    version = data.get("character_version")
+    if isinstance(version, str) and version.strip() and readme_path.is_file():
+        readme_text = readme_path.read_text(encoding="utf-8")
+        if version not in readme_text:
+            errors.append(f"README.md 未同步当前角色卡版本号 {version!r}")
+
+    return errors
 
 
 def print_stats(card: dict) -> None:
@@ -633,15 +709,20 @@ def main(argv=None) -> int:
     try:
         card = load_card(args.card)
         errors, warnings = validate_card(card)
+        is_default_card = args.card.resolve() == DEFAULT_CARD.resolve()
+        if is_default_card:
+            errors.extend(validate_three_way_sync(card, ROOT))
         if errors:
             print("[校验失败]", file=sys.stderr)
             for error in errors:
                 print(f"  - {error}", file=sys.stderr)
-            print("请修正 JSON 后重试。", file=sys.stderr)
+            print("请修正后重试。", file=sys.stderr)
             return 1
         for warning in warnings:
             print(f"[提示] {warning}")
         print_stats(card)
+        if is_default_card:
+            print("三端同步：通用提示词 / 角色卡 / Agent Skill / README 核心口径一致")
         if args.check:
             print()
             return check_png_sync(card, args.out)
